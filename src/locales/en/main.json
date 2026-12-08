@@ -38,13 +38,20 @@
       "installing": "Installing Colab CLI…",
       "connecting": "Connecting to Colab…",
       "uploading": "Uploading workflow inputs…",
-      "preparing": "Preparing ComfyUI on Colab…",
+      "preparing": "Preparing Python dependencies…",
       "models": "Downloading models on Colab…",
-      "starting": "Starting remote ComfyUI…",
+      "starting": "Loading workflow nodes…",
       "running": "Running workflow on Colab…",
       "downloading": "Retrieving results…",
-      "stopping": "Stopping the runtime…"
-    }
+      "stopping": "Stopping the runtime…",
+      "inventory": "Reading the remote model library…"
+    },
+    "remoteLibrary": "Models on this Colab runtime",
+    "searchRemoteModels": "Search remote models",
+    "remoteLibraryPending": "Refresh to read the remote model library.",
+    "remoteLibraryEmpty": "This runtime has no models yet.",
+    "remoteLibraryNoMatches": "No remote models match the search.",
+    "availableInColab": "Available in Colab"
   },
   "dynamicGroup": {
     "add": "Add {group}",

@@ -100,6 +100,15 @@
         :aria-label="$t('sideToolbar.modelLibrary')"
         :root="renderedRoot"
       >
+        <template #node="{ node }">
+          <TreeExplorerTreeNode :node="node" />
+          <i
+            v-if="node.data && colab.remoteModelKeys.has(node.data.key)"
+            class="ml-1 icon-[lucide--cloud-check] text-muted-foreground"
+            :title="t('colab.availableInColab')"
+            :aria-label="t('colab.availableInColab')"
+          />
+        </template>
         <template #preview="{ node }">
           <ModelPreview
             v-if="node.data && hasPreviewDetails(node.data)"
@@ -124,6 +133,7 @@ import { useI18n } from 'vue-i18n'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
+import TreeExplorerTreeNode from '@/components/common/TreeExplorerTreeNode.vue'
 import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import {
@@ -172,15 +182,20 @@ const sourceEntries = computed(
 const localKeys = computed(
   () => new Set(modelStore.models.map((model) => model.key))
 )
-const libraryModels = computed(() => [
-  ...modelStore.models,
-  ...colab.sources
-    .filter(
-      (entry) =>
-        !localKeys.value.has(modelSourceKey(entry.directory, entry.name))
-    )
-    .map((entry) => new ComfyModelDef(entry.name, entry.directory, -1))
-])
+const libraryModels = computed(() => {
+  const remoteEntries = new Map(
+    [...colab.sources, ...(colab.status?.remoteModels ?? [])].map((entry) => [
+      modelSourceKey(entry.directory, entry.name),
+      entry
+    ])
+  )
+  return [
+    ...modelStore.models,
+    ...Array.from(remoteEntries.entries())
+      .filter(([key]) => !localKeys.value.has(key))
+      .map(([, entry]) => new ComfyModelDef(entry.name, entry.directory, -1))
+  ]
+})
 const modelToNodeStore = useModelToNodeStore()
 const workspaceLibrary = useDeploymentLibraryModelsStore()
 const settingStore = useSettingStore()
@@ -308,7 +323,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
       data: model,
       getIcon() {
         if (model) {
-          if (remoteOnly) return 'icon-[lucide--cloud]'
+          if (remoteOnly && source) return 'icon-[lucide--link]'
           if (source?.verified) return 'icon-[lucide--shield-check]'
           return model.image ? 'icon-[lucide--image]' : 'icon-[lucide--file]'
         }

@@ -60,6 +60,13 @@
           <i class="icon-[lucide--external-link]" />
         </a>
       </ModelInfoField>
+      <p
+        v-if="availableInColab"
+        class="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <i class="icon-[lucide--cloud-check]" aria-hidden="true" />
+        {{ t('colab.availableInColab') }}
+      </p>
       <ModelInfoField
         v-if="colab.status?.supported && modelSourceTarget"
         :label="t('colab.modelSource')"
@@ -303,6 +310,13 @@ const modelSourceTarget = computed(() => {
         existing: true
       }
     : undefined
+})
+const availableInColab = computed(() => {
+  const target = modelSourceTarget.value
+  return (
+    target &&
+    colab.remoteModelKeys.has(modelSourceKey(target.directory, target.name))
+  )
 })
 const savedModelSource = computed(() => {
   const target = modelSourceTarget.value

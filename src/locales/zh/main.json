@@ -38,13 +38,20 @@
       "installing": "正在安装 Colab CLI…",
       "connecting": "正在连接 Colab…",
       "uploading": "正在上传工作流输入…",
-      "preparing": "正在 Colab 上准备 ComfyUI…",
+      "preparing": "正在准备 Python 依赖…",
       "models": "Colab 正在下载模型…",
-      "starting": "正在启动远端 ComfyUI…",
+      "starting": "正在加载工作流节点…",
       "running": "正在 Colab 上运行工作流…",
       "downloading": "正在取回结果…",
-      "stopping": "正在停止运行时…"
-    }
+      "stopping": "正在停止运行时…",
+      "inventory": "正在读取远端模型库…"
+    },
+    "remoteLibrary": "当前 Colab 运行时的模型",
+    "searchRemoteModels": "搜索远端模型",
+    "remoteLibraryPending": "刷新以读取远端模型库。",
+    "remoteLibraryEmpty": "这台运行时还没有模型。",
+    "remoteLibraryNoMatches": "未找到匹配的远端模型。",
+    "availableInColab": "Colab 已有此模型"
   },
   "actionbar": {
     "dockToTop": "停靠到顶部",

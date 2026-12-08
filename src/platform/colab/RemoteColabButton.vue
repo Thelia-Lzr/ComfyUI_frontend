@@ -23,11 +23,9 @@
   <Dialog v-if="colab.status?.supported" v-model:open="colab.open">
     <DialogPortal>
       <DialogOverlay />
-      <DialogContent class="flex flex-col gap-4 p-5" size="sm">
+      <DialogContent class="flex max-h-[85vh] flex-col gap-4 p-5" size="lg">
         <div class="flex items-center justify-between">
-          <DialogTitle class="text-lg">{{
-            t('colab.title')
-          }}</DialogTitle>
+          <DialogTitle class="text-lg">{{ t('colab.title') }}</DialogTitle>
           <DialogClose>
             <Button
               size="icon"
@@ -38,10 +36,8 @@
             </Button>
           </DialogClose>
         </div>
-        <DialogDescription>{{
-          t('colab.description')
-        }}</DialogDescription>
-        <p v-if="colab.status.busy" class="text-sm" role="status">
+        <DialogDescription>{{ t('colab.description') }}</DialogDescription>
+        <p v-if="colab.status.phase !== 'idle'" class="text-sm" role="status">
           {{ t('colab.phase.' + colab.status.phase) }}
         </p>
         <p
@@ -114,6 +110,78 @@
             >{{ t('colab.stop') }}</Button
           >
         </div>
+        <section
+          v-if="colab.status.gpu"
+          class="flex min-h-52 flex-col gap-3 border-t pt-4"
+          aria-labelledby="colab-model-list-heading"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="colab-model-list-heading" class="font-medium">
+              {{ t('colab.remoteLibrary') }}
+              <span
+                v-if="colab.status.remoteModels"
+                class="ml-1 text-sm text-muted-foreground"
+              >
+                {{ colab.status.remoteModels.length }}
+              </span>
+            </h2>
+            <Button
+              variant="secondary"
+              size="sm"
+              :disabled="busy"
+              @click="colab.operate('refresh-models')"
+            >
+              <i class="icon-[lucide--refresh-cw]" />
+              {{ t('g.refresh') }}
+            </Button>
+          </div>
+          <SearchInput
+            v-if="colab.status.remoteModels?.length"
+            v-model="search"
+            :accessible-label="t('colab.searchRemoteModels')"
+            :placeholder="t('colab.searchRemoteModels')"
+            :clear-label="t('g.clear')"
+          />
+          <p
+            v-if="!colab.status.remoteModels"
+            class="text-sm text-muted-foreground"
+          >
+            {{ t('colab.remoteLibraryPending') }}
+          </p>
+          <p
+            v-else-if="!colab.status.remoteModels.length"
+            class="text-sm text-muted-foreground"
+          >
+            {{ t('colab.remoteLibraryEmpty') }}
+          </p>
+          <p
+            v-else-if="!visibleModels.length"
+            class="text-sm text-muted-foreground"
+          >
+            {{ t('colab.remoteLibraryNoMatches') }}
+          </p>
+          <ul
+            v-else
+            class="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border"
+          >
+            <li
+              v-for="model in visibleModels"
+              :key="model.directory + '/' + model.name"
+              class="flex items-center gap-2 px-3 py-2 text-sm"
+            >
+              <i
+                class="icon-[lucide--cloud-check] text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1 truncate" :title="model.name">{{
+                model.name
+              }}</span>
+              <span class="shrink-0 text-xs text-muted-foreground">{{
+                model.directory
+              }}</span>
+            </li>
+          </ul>
+        </section>
         <a
           v-if="colab.status.hasResult"
           :href="api.apiURL('/colab/result')"
@@ -140,6 +208,7 @@ import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 
 import { api } from '@/scripts/api'
 import { colabGpus, useColabStore } from './colabStore'
@@ -147,6 +216,13 @@ import { colabGpus, useColabStore } from './colabStore'
 const { t } = useI18n()
 const colab = useColabStore()
 const code = ref('')
+const search = ref('')
+const visibleModels = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return (colab.status?.remoteModels ?? []).filter((model) =>
+    (model.directory + '/' + model.name).toLocaleLowerCase().includes(query)
+  )
+})
 const busy = computed(() => colab.pending || colab.status?.busy)
 const authLink = computed(() =>
   colab.status?.authUrl?.startsWith('https://accounts.google.com/')
@@ -158,9 +234,21 @@ const { pause, resume } = useIntervalFn(() => void colab.refresh(), 1000, {
 })
 watch(
   () => colab.open,
-  (open) => {
-    if (open) void colab.refresh()
-    else code.value = ''
+  async (open) => {
+    if (open) {
+      await colab.refresh()
+      if (
+        colab.open &&
+        colab.status?.gpu &&
+        !colab.status.remoteModels &&
+        !busy.value
+      ) {
+        await colab.operate('refresh-models')
+      }
+    } else {
+      code.value = ''
+      search.value = ''
+    }
   }
 )
 watch(

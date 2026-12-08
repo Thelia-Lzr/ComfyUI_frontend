@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { z } from 'zod'
 
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 
 export const colabGpus = ['T4', 'L4', 'G4', 'A100', 'H100'] as const
+const remoteModelSchema = z.object({ directory: z.string(), name: z.string() })
 const statusSchema = z.object({
   supported: z.boolean(),
   installed: z.boolean(),
@@ -14,6 +15,7 @@ const statusSchema = z.object({
     'idle',
     'installing',
     'connecting',
+    'inventory',
     'uploading',
     'preparing',
     'models',
@@ -25,7 +27,8 @@ const statusSchema = z.object({
   busy: z.boolean(),
   error: z.string().nullable(),
   authUrl: z.string().nullable(),
-  hasResult: z.boolean()
+  hasResult: z.boolean(),
+  remoteModels: z.array(remoteModelSchema).nullable().default(null)
 })
 
 const sourceFileSchema = z.object({ file: z.string() })
@@ -36,7 +39,7 @@ const modelSourceSchema = sourceFileSchema.extend({
   verified: z.boolean().optional()
 })
 
-export type ModelSource = z.infer<typeof modelSourceSchema>
+type ModelSource = z.infer<typeof modelSourceSchema>
 export type ModelSourceTarget = Pick<ModelSource, 'directory' | 'name'> & {
   existing?: boolean
 }
@@ -76,6 +79,14 @@ async function colabRequest<T>(
 
 export const useColabStore = defineStore('colab', () => {
   const status = shallowRef<z.infer<typeof statusSchema>>()
+  const remoteModelKeys = computed(
+    () =>
+      new Set(
+        status.value?.remoteModels?.map((model) =>
+          modelSourceKey(model.directory, model.name)
+        )
+      )
+  )
   const gpu = ref<(typeof colabGpus)[number]>('T4')
   const open = ref(false)
   const pending = ref(false)
@@ -99,7 +110,13 @@ export const useColabStore = defineStore('colab', () => {
   }
 
   async function operate(
-    action: 'install' | 'connect' | 'stop' | 'run' | 'authorize',
+    action:
+      | 'install'
+      | 'connect'
+      | 'stop'
+      | 'run'
+      | 'authorize'
+      | 'refresh-models',
     data?: object
   ) {
     if (pending.value) return
@@ -150,6 +167,7 @@ export const useColabStore = defineStore('colab', () => {
 
   return {
     status,
+    remoteModelKeys,
     gpu,
     open,
     pending,
