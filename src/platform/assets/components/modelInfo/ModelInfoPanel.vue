@@ -239,7 +239,7 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import TagEditor from '@/components/common/TagEditor.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
-import { modelSourceKey } from '@/platform/colab/colabStore'
+import { modelSourceKey, useColabStore } from '@/platform/colab/colabStore'
 import { useModelSourceDialog } from '@/platform/colab/useModelSourceDialog'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { isCloud } from '@/platform/distribution/types'
@@ -300,7 +300,8 @@ const modelTypeReadonlyReasonId = useId()
 const displayName = computed(
   () => pendingUpdates.value.name ?? getAssetDisplayName(asset)
 )
-const { colab, openModelSource } = useModelSourceDialog()
+const colab = useColabStore()
+const { openModelSource } = useModelSourceDialog()
 const modelSourceTarget = computed(() => {
   const directory = getPrimaryCategoryTag(asset, false)
   return directory

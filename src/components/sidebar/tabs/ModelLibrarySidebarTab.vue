@@ -148,7 +148,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
-import { modelSourceKey } from '@/platform/colab/colabStore'
+import { modelSourceKey, useColabStore } from '@/platform/colab/colabStore'
 import { useModelSourceDialog } from '@/platform/colab/useModelSourceDialog'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -169,7 +169,8 @@ import { isDesktop } from '@/platform/distribution/types'
 import { buildTree } from '@/utils/treeUtil'
 
 const modelStore = useModelStore()
-const { colab, openModelSource } = useModelSourceDialog()
+const colab = useColabStore()
+const { openModelSource } = useModelSourceDialog()
 const sourceEntries = computed(
   () =>
     new Map(
@@ -301,6 +302,17 @@ watch(root, (newRoot) => {
   expandNewSearchFolders(newRoot)
 })
 
+function getModelIcon(
+  model: ComfyModelDef,
+  verified: boolean,
+  remoteOnly: boolean,
+  hasSource: boolean
+) {
+  if (remoteOnly && hasSource) return 'icon-[lucide--link]'
+  if (verified) return 'icon-[lucide--shield-check]'
+  return model.image ? 'icon-[lucide--image]' : 'icon-[lucide--file]'
+}
+
 const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
   const nameFormat = settingStore.get('Comfy.ModelLibrary.NameFormat')
   const fillNodeInfo = (
@@ -311,6 +323,14 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
     const model = node.data instanceof ModelFolder ? undefined : node.data
     const source = model && sourceEntries.value.get(model.key)
     const remoteOnly = model?.path_index === -1
+    const modelIcon =
+      model &&
+      getModelIcon(
+        model,
+        Boolean(source?.verified),
+        remoteOnly,
+        Boolean(source)
+      )
 
     return {
       key: node.key,
@@ -322,11 +342,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
       leaf: node.leaf,
       data: model,
       getIcon() {
-        if (model) {
-          if (remoteOnly && source) return 'icon-[lucide--link]'
-          if (source?.verified) return 'icon-[lucide--shield-check]'
-          return model.image ? 'icon-[lucide--image]' : 'icon-[lucide--file]'
-        }
+        if (modelIcon) return modelIcon
         if (folder) {
           return folder.state === ResourceState.Loading
             ? 'animate-spin motion-reduce:animate-none icon-[lucide--loader-circle]'

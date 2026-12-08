@@ -40,12 +40,8 @@
         <p v-if="colab.status.phase !== 'idle'" class="text-sm" role="status">
           {{ t('colab.phase.' + colab.status.phase) }}
         </p>
-        <p
-          v-if="colab.error || colab.status.error || colab.unreachable"
-          role="alert"
-          class="text-sm text-destructive"
-        >
-          {{ colab.error || colab.status.error || t('colab.unreachable') }}
+        <p v-if="displayError" role="alert" class="text-sm text-destructive">
+          {{ displayError }}
         </p>
         <form
           v-if="authLink"
@@ -74,114 +70,22 @@
             t('colab.continue')
           }}</Button>
         </form>
-        <template v-else-if="!colab.status.installed">
-          <Button
-            :disabled="colab.pending || colab.status.busy"
-            @click="colab.operate('install')"
-          >
-            <i class="icon-[lucide--download]" /> {{ t('colab.install') }}
-          </Button>
-        </template>
-        <div v-else class="flex flex-wrap items-end gap-2">
-          <p v-if="colab.status.gpu" class="mr-auto self-center text-sm">
-            {{ t('colab.session', { gpu: colab.status.gpu }) }}
-          </p>
-          <label v-else class="mr-auto flex flex-col gap-1 text-sm">
-            {{ t('colab.gpu') }}
-            <select
-              v-model="colab.gpu"
-              class="rounded-md border bg-secondary px-2 py-1.5"
-              :disabled="busy"
-            >
-              <option v-for="gpu in colabGpus" :key="gpu">{{ gpu }}</option>
-            </select>
-          </label>
-          <Button
-            v-if="!colab.status.gpu"
-            :disabled="busy"
-            @click="colab.operate('connect')"
-            >{{ t('colab.connect') }}</Button
-          >
-          <Button
-            v-else
-            variant="secondary"
-            :disabled="busy"
-            @click="colab.operate('stop')"
-            >{{ t('colab.stop') }}</Button
-          >
-        </div>
-        <section
+        <ColabRuntimeControls
+          v-else
+          v-model="colab.gpu"
+          :installed="colab.status.installed"
+          :gpu="colab.status.gpu"
+          :busy
+          @install="colab.operate('install')"
+          @connect="colab.operate('connect')"
+          @stop="colab.operate('stop')"
+        />
+        <ColabRemoteModelLibrary
           v-if="colab.status.gpu"
-          class="flex min-h-52 flex-col gap-3 border-t pt-4"
-          aria-labelledby="colab-model-list-heading"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="colab-model-list-heading" class="font-medium">
-              {{ t('colab.remoteLibrary') }}
-              <span
-                v-if="colab.status.remoteModels"
-                class="ml-1 text-sm text-muted-foreground"
-              >
-                {{ colab.status.remoteModels.length }}
-              </span>
-            </h2>
-            <Button
-              variant="secondary"
-              size="sm"
-              :disabled="busy"
-              @click="colab.operate('refresh-models')"
-            >
-              <i class="icon-[lucide--refresh-cw]" />
-              {{ t('g.refresh') }}
-            </Button>
-          </div>
-          <SearchInput
-            v-if="colab.status.remoteModels?.length"
-            v-model="search"
-            :accessible-label="t('colab.searchRemoteModels')"
-            :placeholder="t('colab.searchRemoteModels')"
-            :clear-label="t('g.clear')"
-          />
-          <p
-            v-if="!colab.status.remoteModels"
-            class="text-sm text-muted-foreground"
-          >
-            {{ t('colab.remoteLibraryPending') }}
-          </p>
-          <p
-            v-else-if="!colab.status.remoteModels.length"
-            class="text-sm text-muted-foreground"
-          >
-            {{ t('colab.remoteLibraryEmpty') }}
-          </p>
-          <p
-            v-else-if="!visibleModels.length"
-            class="text-sm text-muted-foreground"
-          >
-            {{ t('colab.remoteLibraryNoMatches') }}
-          </p>
-          <ul
-            v-else
-            class="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border"
-          >
-            <li
-              v-for="model in visibleModels"
-              :key="model.directory + '/' + model.name"
-              class="flex items-center gap-2 px-3 py-2 text-sm"
-            >
-              <i
-                class="icon-[lucide--cloud-check] text-muted-foreground"
-                aria-hidden="true"
-              />
-              <span class="min-w-0 flex-1 truncate" :title="model.name">{{
-                model.name
-              }}</span>
-              <span class="shrink-0 text-xs text-muted-foreground">{{
-                model.directory
-              }}</span>
-            </li>
-          </ul>
-        </section>
+          :models="colab.status.remoteModels"
+          :busy
+          @refresh="colab.operate('refresh-models')"
+        />
         <a
           v-if="colab.status.hasResult"
           :href="api.apiURL('/colab/result')"
@@ -208,22 +112,22 @@ import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 
 import { api } from '@/scripts/api'
-import { colabGpus, useColabStore } from './colabStore'
+import ColabRemoteModelLibrary from './ColabRemoteModelLibrary.vue'
+import ColabRuntimeControls from './ColabRuntimeControls.vue'
+import { useColabStore } from './colabStore'
 
 const { t } = useI18n()
 const colab = useColabStore()
 const code = ref('')
-const search = ref('')
-const visibleModels = computed(() => {
-  const query = search.value.trim().toLocaleLowerCase()
-  return (colab.status?.remoteModels ?? []).filter((model) =>
-    (model.directory + '/' + model.name).toLocaleLowerCase().includes(query)
-  )
-})
-const busy = computed(() => colab.pending || colab.status?.busy)
+const displayError = computed(
+  () =>
+    colab.error ||
+    colab.status?.error ||
+    (colab.unreachable ? t('colab.unreachable') : '')
+)
+const busy = computed(() => colab.pending || colab.status?.busy === true)
 const authLink = computed(() =>
   colab.status?.authUrl?.startsWith('https://accounts.google.com/')
     ? colab.status.authUrl
@@ -247,7 +151,6 @@ watch(
       }
     } else {
       code.value = ''
-      search.value = ''
     }
   }
 )

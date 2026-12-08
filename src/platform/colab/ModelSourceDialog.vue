@@ -3,14 +3,8 @@
     class="flex w-full min-w-0 flex-col gap-3 pb-3 sm:w-sm"
     @submit.prevent="submit"
   >
-    <p
-      v-if="target?.existing"
-      class="text-sm wrap-break-word text-muted-foreground"
-    >
-      {{ t('colab.verifyDescription', { path: target.name }) }}
-    </p>
-    <p v-else class="text-sm text-muted-foreground">
-      {{ t('colab.modelImportDescription') }}
+    <p class="text-sm wrap-break-word text-muted-foreground">
+      {{ description }}
     </p>
     <label class="flex flex-col gap-1 text-sm">
       {{ t('colab.modelPage') }}
@@ -56,33 +50,15 @@
     <p v-if="error" class="text-sm text-destructive" role="alert">
       {{ error }}
     </p>
-    <p v-if="busy" class="text-sm" role="status">
-      {{
-        t(
-          source && target?.existing ? 'colab.verifying' : 'colab.loadingSource'
-        )
-      }}
-    </p>
-    <Button
-      type="submit"
-      class="self-end"
-      :disabled="busy || !url || (!!source && (!file || !directory))"
-    >
-      {{
-        t(
-          source
-            ? target?.existing
-              ? 'colab.verifyAndSave'
-              : 'colab.saveSource'
-            : 'colab.listFiles'
-        )
-      }}
+    <p v-if="busy" class="text-sm" role="status">{{ progressLabel }}</p>
+    <Button type="submit" class="self-end" :disabled="submitDisabled">
+      {{ submitLabel }}
     </Button>
   </form>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -105,6 +81,26 @@ const file = ref('')
 const directory = ref(target?.directory ?? '')
 const error = ref('')
 const busy = ref(false)
+const description = computed(() =>
+  target?.existing
+    ? t('colab.verifyDescription', { path: target.name })
+    : t('colab.modelImportDescription')
+)
+const progressLabel = computed(() =>
+  t(
+    source.value && target?.existing ? 'colab.verifying' : 'colab.loadingSource'
+  )
+)
+const submitDisabled = computed(
+  () =>
+    busy.value ||
+    !url.value ||
+    Boolean(source.value && (!file.value || !directory.value))
+)
+const submitLabel = computed(() => {
+  if (!source.value) return t('colab.listFiles')
+  return t(target?.existing ? 'colab.verifyAndSave' : 'colab.saveSource')
+})
 
 onMounted(async () => {
   await colab.refreshSources()
@@ -122,50 +118,50 @@ function resetLookup() {
   error.value = ''
 }
 
+async function findSource() {
+  const result = await colab.lookupSource(url.value)
+  if (!result.ok) {
+    error.value = result.error ?? t('colab.unreachable')
+    return
+  }
+  if (!result.data.files.length) {
+    error.value = t('colab.noModelFiles')
+    return
+  }
+  files.value = result.data.files
+  source.value = result.data.source
+  const basename = target?.name.split(/[/\\]/).at(-1)
+  const matches = files.value.filter(
+    (entry) => entry.file.split('/').at(-1) === basename
+  )
+  if (matches.length === 1) file.value = matches[0].file
+  else if (files.value.length === 1) file.value = files.value[0].file
+}
+
+async function saveSource() {
+  const result = await colab.saveSource({
+    existing: target?.existing,
+    directory: directory.value,
+    name: target?.name ?? file.value.split('/').at(-1) ?? '',
+    source: source.value,
+    file: file.value
+  })
+  if (!result.ok) {
+    error.value = result.error ?? t('colab.unreachable')
+    return
+  }
+  toast.success(
+    t(result.data.verified ? 'colab.verifiedSaved' : 'colab.sourceSaved')
+  )
+  dialogs.closeDialog({ key: 'model-source' })
+}
+
 async function submit() {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    if (!source.value) {
-      const result = await colab.lookupSource(url.value)
-      if (!result.ok) {
-        error.value = result.error ?? t('colab.unreachable')
-        return
-      }
-      if (!result.data.files.length) {
-        error.value = t('colab.noModelFiles')
-        return
-      }
-      files.value = result.data.files
-      source.value = result.data.source
-      const basename = target?.name.split(/[/\\]/).at(-1)
-      const matches = files.value.filter(
-        (entry) => entry.file.split('/').at(-1) === basename
-      )
-      file.value =
-        matches.length === 1
-          ? matches[0].file
-          : files.value.length === 1
-            ? files.value[0].file
-            : ''
-      return
-    }
-    const result = await colab.saveSource({
-      existing: target?.existing,
-      directory: directory.value,
-      name: target?.name ?? file.value.split('/').at(-1) ?? '',
-      source: source.value,
-      file: file.value
-    })
-    if (!result.ok) {
-      error.value = result.error ?? t('colab.unreachable')
-      return
-    }
-    toast.success(
-      t(result.data.verified ? 'colab.verifiedSaved' : 'colab.sourceSaved')
-    )
-    dialogs.closeDialog({ key: 'model-source' })
+    await (source.value ? saveSource() : findSource())
   } finally {
     busy.value = false
   }

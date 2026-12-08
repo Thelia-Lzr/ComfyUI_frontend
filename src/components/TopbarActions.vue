@@ -1,48 +1,44 @@
 <template>
   <div
-    v-if="isIntegratedTabBar"
-    data-testid="integrated-tab-bar-actions"
+    :data-testid="isIntegratedTabBar ? 'integrated-tab-bar-actions' : undefined"
     :data-agent-gate-settled="agentPanelStore.gateSettled || undefined"
     :data-agent-flags-settled="agentPanelStore.flagsSettled || undefined"
-    class="ml-auto flex shrink-0 items-center gap-2 px-2"
+    class="ml-auto flex h-full shrink-0 items-center gap-2 px-2"
   >
     <TopbarBadges />
     <TopbarSubscribeButton />
-    <div
-      v-if="topbarBadgeStore.badges.length"
-      data-testid="environment-badge-separator"
-      class="h-5 w-px shrink-0 bg-border/50"
-    />
-    <Button
-      v-if="isCloud || isNightly"
-      :tooltip="$t('actionbar.feedbackTooltip')"
-      variant="muted-textonly"
-      size="icon"
-      class="size-6 shrink-0 rounded-sm p-0"
-      :aria-label="$t('actionbar.feedback')"
-      @click="openFeedback"
-    >
-      <i class="icon-[lucide--megaphone]" />
-    </Button>
-    <CurrentUserButton v-if="showCurrentUser" compact class="shrink-0 p-1" />
-    <LoginButton v-else-if="showLoginButton" class="p-1" />
-    <template v-if="showAgentEntry">
+    <template v-if="isIntegratedTabBar">
       <div
-        data-testid="agent-entry-separator"
+        v-if="topbarBadgeStore.badges.length"
+        data-testid="environment-badge-separator"
         class="h-5 w-px shrink-0 bg-border/50"
       />
-      <AgentEntryButton
-        :active="agentPanelStore.isVisible"
-        :inviting="!agentPanelStore.hasEverOpened"
-        :comfy-agent="comfyAgentNotReady"
-        @click="onAgentEntryClick"
-      />
+      <Button
+        v-if="isCloud || isNightly"
+        :tooltip="$t('actionbar.feedbackTooltip')"
+        variant="muted-textonly"
+        size="icon"
+        class="size-6 shrink-0 rounded-sm p-0"
+        :aria-label="$t('actionbar.feedback')"
+        @click="openFeedback"
+      >
+        <i class="icon-[lucide--megaphone]" />
+      </Button>
+      <CurrentUserButton v-if="showCurrentUser" compact class="shrink-0 p-1" />
+      <LoginButton v-else-if="showLoginButton" class="p-1" />
+      <template v-if="showAgentEntry">
+        <div
+          data-testid="agent-entry-separator"
+          class="h-5 w-px shrink-0 bg-border/50"
+        />
+        <AgentEntryButton
+          :active="agentPanelStore.isVisible"
+          :inviting="!agentPanelStore.hasEverOpened"
+          :comfy-agent="comfyAgentNotReady"
+          @click="onAgentEntryClick"
+        />
+      </template>
     </template>
-    <RemoteColabButton v-if="!isCloud" />
-  </div>
-  <div v-else class="ml-auto flex h-full shrink-0 items-center gap-2 px-2">
-    <TopbarBadges />
-    <TopbarSubscribeButton />
     <RemoteColabButton v-if="!isCloud" />
   </div>
 </template>
