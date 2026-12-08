@@ -342,8 +342,9 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
       leaf: node.leaf,
       children
     }
-    if (node.data instanceof ComfyModelDef) {
-      const model = node.data
+    const data = node.data
+    if (data && !(data instanceof ModelFolder)) {
+      const model = data
       return {
         ...common,
         ...modelProps(model),
@@ -358,7 +359,7 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
         }
       }
     }
-    const folder = node.data
+    const folder = data
     return {
       ...common,
       icon:

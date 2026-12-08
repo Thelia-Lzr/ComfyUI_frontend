@@ -43,10 +43,11 @@
     <TopbarBadges />
     <TopbarSubscribeButton />
   </div>
+  <RemoteColabButton />
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 
 import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
 import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
@@ -64,6 +65,10 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
+const RemoteColabButton = defineAsyncComponent(
+  () => import('@/platform/colab/RemoteColabButton.vue')
+)
 
 const settingStore = useSettingStore()
 const agentPanelStore = useAgentPanelStore()
