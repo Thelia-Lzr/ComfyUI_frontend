@@ -33,6 +33,12 @@
     "verified": "Checksum verified",
     "verifiedSaved": "Checksum verified and source saved.",
     "sourceSaved": "Model source added to the library.",
+    "currentNode": "Current node · {name}",
+    "currentModel": "Downloading · {name}",
+    "progressPending": "Waiting for step updates…",
+    "nodeSteps": "Step {completed} / {total}",
+    "bytesDownloaded": "{size} downloaded",
+    "modelBytes": "{size} / {total}",
     "phase": {
       "idle": "Ready",
       "installing": "Installing Colab CLI…",

@@ -82,6 +82,7 @@
       <i class="icon-[lucide--plus] size-6" />
     </Button>
     <TopbarActions />
+    <RemoteColabButton />
     <div
       v-if="isDesktop"
       class="window-actions-spacer app-drag min-w-[min(75px,env(titlebar-area-width,0)*9999)] flex-auto shrink-0"
@@ -102,6 +103,7 @@ import Tabs from '@comfyorg/design-system/tabs/Tabs'
 import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import { useWorkflowStatusDismissal } from '@/composables/useWorkflowStatusDismissal'
 import { useOverflowObserver } from '@/composables/element/useOverflowObserver'
+import RemoteColabButton from '@/platform/colab/RemoteColabButton.vue'
 import { isDesktop } from '@/platform/distribution/types'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'

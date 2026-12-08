@@ -7,6 +7,15 @@ import { api } from '@/scripts/api'
 
 export const colabGpus = ['T4', 'L4', 'G4', 'A100', 'H100'] as const
 const remoteModelSchema = z.object({ directory: z.string(), name: z.string() })
+const progressSchema = z.object({
+  kind: z.enum(['node', 'model']),
+  name: z.string(),
+  completed: z.number().nonnegative().nullable(),
+  total: z.number().positive().nullable()
+})
+
+export type ColabProgress = z.infer<typeof progressSchema>
+
 const statusSchema = z.object({
   supported: z.boolean(),
   installed: z.boolean(),
@@ -28,7 +37,8 @@ const statusSchema = z.object({
   error: z.string().nullable(),
   authUrl: z.string().nullable(),
   hasResult: z.boolean(),
-  remoteModels: z.array(remoteModelSchema).nullable().default(null)
+  remoteModels: z.array(remoteModelSchema).nullable().default(null),
+  progress: progressSchema.nullable().default(null)
 })
 
 const sourceFileSchema = z.object({ file: z.string() })

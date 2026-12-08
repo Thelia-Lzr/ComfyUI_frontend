@@ -302,91 +302,74 @@ watch(root, (newRoot) => {
   expandNewSearchFolders(newRoot)
 })
 
-function getModelIcon(
-  model: ComfyModelDef,
-  verified: boolean,
-  remoteOnly: boolean,
-  hasSource: boolean
-) {
-  if (remoteOnly && hasSource) return 'icon-[lucide--link]'
-  if (verified) return 'icon-[lucide--shield-check]'
-  return model.image ? 'icon-[lucide--image]' : 'icon-[lucide--file]'
-}
-
 const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
   const nameFormat = settingStore.get('Comfy.ModelLibrary.NameFormat')
-  const fillNodeInfo = (
-    node: TreeNode<ModelOrFolder>
-  ): TreeExplorerNode<ComfyModelDef> => {
-    const children = node.children?.map(fillNodeInfo)
-    const folder = node.data instanceof ModelFolder ? node.data : undefined
-    const model = node.data instanceof ModelFolder ? undefined : node.data
-    const source = model && sourceEntries.value.get(model.key)
-    const remoteOnly = model?.path_index === -1
-    const modelIcon =
-      model &&
-      getModelIcon(
-        model,
-        Boolean(source?.verified),
-        remoteOnly,
-        Boolean(source)
-      )
 
-    return {
-      key: node.key,
-      label: model
-        ? nameFormat === 'title'
-          ? model.title
-          : model.simplified_file_name
-        : node.label,
-      leaf: node.leaf,
-      data: model,
-      getIcon() {
-        if (modelIcon) return modelIcon
-        if (folder) {
-          return folder.state === ResourceState.Loading
-            ? 'animate-spin motion-reduce:animate-none icon-[lucide--loader-circle]'
-            : 'icon-[lucide--folder]'
-        }
-        return 'icon-[lucide--folder]'
-      },
-      getIconImage() {
-        return (model && getModelPreviewUrl(model)) || undefined
-      },
-      getBadgeText() {
-        // Return undefined to apply default badge text
-        // Return empty string to hide badge
-        if (!folder) {
-          return
-        }
-        return folder.state === ResourceState.Loaded ? undefined : ''
-      },
-      children,
-      contextMenuItems:
-        model && colab.status?.supported
-          ? [
-              {
-                label: t('colab.editSource'),
-                icon: 'icon-[lucide--link]',
-                command: () =>
-                  openModelSource({
-                    name: model.file_name,
-                    directory: model.directory,
-                    existing: !remoteOnly
-                  })
-              }
-            ]
-          : undefined,
-      draggable: node.leaf,
-      handleClick(e: MouseEvent) {
-        if (this.leaf && model) {
-          const provider = modelToNodeStore.getNodeProvider(model.directory)
-          if (provider) {
-            startModelLoaderDrag(provider, model.file_name)
+  function modelProps(model: ComfyModelDef) {
+    const source = sourceEntries.value.get(model.key)
+    const remoteOnly = model.path_index === -1
+    const icon = source?.verified
+      ? 'icon-[lucide--shield-check]'
+      : source && remoteOnly
+        ? 'icon-[lucide--link]'
+        : 'icon-[lucide--file]'
+    const label =
+      nameFormat === 'title' ? model.title : model.simplified_file_name
+    const contextMenuItems = colab.status?.supported
+      ? [
+          {
+            label: t('colab.editSource'),
+            icon: 'icon-[lucide--link]',
+            command: () =>
+              openModelSource({
+                name: model.file_name,
+                directory: model.directory,
+                existing: !remoteOnly
+              })
           }
-        } else {
-          toggleNodeOnEvent(e, node)
+        ]
+      : undefined
+    return { label, icon, contextMenuItems }
+  }
+
+  function fillNodeInfo(
+    node: TreeNode<ModelOrFolder>
+  ): TreeExplorerNode<ComfyModelDef> {
+    const children = node.children?.map(fillNodeInfo)
+    const common = {
+      key: node.key,
+      label: node.label,
+      leaf: node.leaf,
+      children
+    }
+    if (node.data instanceof ComfyModelDef) {
+      const model = node.data
+      return {
+        ...common,
+        ...modelProps(model),
+        data: model,
+        draggable: node.leaf,
+        getIconImage() {
+          return getModelPreviewUrl(model) || undefined
+        },
+        handleClick() {
+          const provider = modelToNodeStore.getNodeProvider(model.directory)
+          if (provider) startModelLoaderDrag(provider, model.file_name)
         }
+      }
+    }
+    const folder = node.data
+    return {
+      ...common,
+      icon:
+        folder?.state === ResourceState.Loading
+          ? 'animate-spin motion-reduce:animate-none icon-[lucide--loader-circle]'
+          : 'icon-[lucide--folder]',
+      getBadgeText() {
+        return folder && folder.state !== ResourceState.Loaded ? '' : undefined
+      },
+      handleClick(event) {
+        toggleNodeOnEvent(event, node)
       }
     }
   }

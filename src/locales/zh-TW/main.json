@@ -33,6 +33,12 @@
     "verified": "雜湊已驗證",
     "verifiedSaved": "雜湊驗證通過，已儲存模型來源。",
     "sourceSaved": "模型連結已加入模型庫。",
+    "currentNode": "目前節點 · {name}",
+    "currentModel": "正在下載 · {name}",
+    "progressPending": "等待節點回報步數…",
+    "nodeSteps": "第 {completed} / {total} 步",
+    "bytesDownloaded": "已下載 {size}",
+    "modelBytes": "{size} / {total}",
     "phase": {
       "idle": "就緒",
       "installing": "正在安裝 Colab CLI…",

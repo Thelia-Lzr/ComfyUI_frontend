@@ -585,7 +585,7 @@ describe('AgentMessage thinking narration', () => {
     expect(screen.queryByText('Working...')).not.toBeInTheDocument()
   })
 
-  it('keeps resumed thinking in the open trace alongside the earlier call', () => {
+  it('shows resumed thinking after the narration that preceded it', () => {
     const message = thinkingMessage('Planning the next step')
     message.parts = [
       {
@@ -607,22 +607,27 @@ describe('AgentMessage thinking narration', () => {
       global: { plugins: [i18n] }
     })
 
+    const [call, thinking] = screen.getAllByRole('listitem')
+    const narration = screen.getByText('The first edit is complete.')
+    expect(call).toHaveTextContent('Set widget')
+    expect(thinking).toHaveTextContent('Planning the next step')
     expect(
-      screen
-        .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
-    ).toEqual(['Set widget', 'Planning the next step'])
-    expect(screen.getByText('The first edit is complete.')).toBeInTheDocument()
+      call.compareDocumentPosition(narration) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      narration.compareDocumentPosition(thinking) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: /^worked/i })
     ).not.toBeInTheDocument()
   })
 
-  it('gathers text-separated tool runs into the one summary', async () => {
+  it('keeps tool calls between text while streaming and after the reply finishes', async () => {
     const message = thinkingMessage()
     message.thinking = false
-    message.streaming = false
     message.parts = [
+      { type: 'text', text: 'Before the first call', state: 'done' },
       {
         type: 'tool',
         callId: 'tool_0',
@@ -637,26 +642,44 @@ describe('AgentMessage thinking narration', () => {
         name: 'add_node',
         state: 'done',
         ok: true
-      }
+      },
+      { type: 'text', text: 'After the last call', state: 'streaming' }
     ]
-    render(AgentMessage, {
+    const { rerender } = render(AgentMessage, {
       props: { message },
       global: { plugins: [i18n] }
     })
 
-    const summary = screen.getByRole('button', { name: /^worked/i })
+    const before = screen.getByText('Before the first call')
     const narration = screen.getByText('Between calls')
-    expect(
-      summary.compareDocumentPosition(narration) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
+    const after = screen.getByText('After the last call')
+    function expectInlineOrder(first: HTMLElement, second: HTMLElement) {
+      const ordered = [before, first, narration, second, after]
+      for (const [index, current] of ordered.slice(1).entries()) {
+        expect(
+          ordered[index].compareDocumentPosition(current) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+      }
+    }
 
-    await userEvent.click(summary)
-    expect(
-      screen
-        .getAllByRole('listitem')
-        .map((row) => row.textContent.replace(/\s+/g, ' ').trim())
-    ).toEqual(['Set widget', 'Add node'])
+    expectInlineOrder(
+      screen.getByText('Set widget'),
+      screen.getByText('Add node')
+    )
+
+    await rerender({ message: { ...message, streaming: false } })
+
+    const [firstSummary, secondSummary] = screen.getAllByRole('button', {
+      name: /^worked/i
+    })
+    expectInlineOrder(firstSummary, secondSummary)
+    expect(firstSummary).toHaveAttribute('aria-expanded', 'false')
+    expect(secondSummary).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(secondSummary)
+    expect(screen.getByText('Add node')).toBeInTheDocument()
+    expect(screen.queryByText('Set widget')).not.toBeInTheDocument()
   })
 
   it('folds the whole turn into one timing-free accordion', async () => {

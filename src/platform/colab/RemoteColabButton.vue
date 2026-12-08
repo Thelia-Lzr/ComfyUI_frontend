@@ -37,12 +37,11 @@
           </DialogClose>
         </div>
         <DialogDescription>{{ t('colab.description') }}</DialogDescription>
-        <p v-if="colab.status.phase !== 'idle'" class="text-sm" role="status">
-          {{ t('colab.phase.' + colab.status.phase) }}
-        </p>
-        <p v-if="displayError" role="alert" class="text-sm text-destructive">
-          {{ displayError }}
-        </p>
+        <ColabJobProgress
+          :phase="colab.status.phase"
+          :progress="colab.status.progress"
+          :error="displayError"
+        />
         <form
           v-if="authLink"
           class="flex flex-col gap-2"
@@ -114,6 +113,7 @@ import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 
 import { api } from '@/scripts/api'
+import ColabJobProgress from './ColabJobProgress.vue'
 import ColabRemoteModelLibrary from './ColabRemoteModelLibrary.vue'
 import ColabRuntimeControls from './ColabRuntimeControls.vue'
 import { useColabStore } from './colabStore'

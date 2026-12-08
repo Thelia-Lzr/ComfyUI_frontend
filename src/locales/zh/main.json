@@ -33,6 +33,12 @@
     "verified": "哈希已校验",
     "verifiedSaved": "哈希校验通过，已保存模型来源。",
     "sourceSaved": "模型链接已加入模型库。",
+    "currentNode": "当前节点 · {name}",
+    "currentModel": "正在下载 · {name}",
+    "progressPending": "等待节点报告步数…",
+    "nodeSteps": "第 {completed} / {total} 步",
+    "bytesDownloaded": "已下载 {size}",
+    "modelBytes": "{size} / {total}",
     "phase": {
       "idle": "就绪",
       "installing": "正在安装 Colab CLI…",
