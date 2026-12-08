@@ -60,6 +60,34 @@
           <i class="icon-[lucide--external-link]" />
         </a>
       </ModelInfoField>
+      <ModelInfoField
+        v-if="colab.status?.supported && modelSourceTarget"
+        :label="t('colab.modelSource')"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <a
+            v-if="savedModelSource"
+            :href="savedModelSource.source"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="break-all underline"
+          >
+            {{ savedModelSource.source }}
+          </a>
+          <span
+            v-if="savedModelSource?.verified"
+            class="text-sm text-muted-foreground"
+            >{{ t('colab.verified') }}</span
+          >
+          <Button
+            size="sm"
+            variant="secondary"
+            @click="openModelSource(modelSourceTarget)"
+          >
+            {{ t('colab.editSource') }}
+          </Button>
+        </div>
+      </ModelInfoField>
     </PropertiesAccordionItem>
 
     <PropertiesAccordionItem variant="card">
@@ -204,6 +232,8 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import TagEditor from '@/components/common/TagEditor.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
+import { modelSourceKey } from '@/platform/colab/colabStore'
+import { useModelSourceDialog } from '@/platform/colab/useModelSourceDialog'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetMetadataStore } from '@/platform/assets/stores/assetMetadataStore'
@@ -217,6 +247,7 @@ import {
   getAssetTriggerPhrases,
   getAssetUserDescription,
   getEditableModelType,
+  getPrimaryCategoryTag,
   getSourceName,
   resolveModelTypeTagUpdate
 } from '@comfyorg/assets-core/metadata'
@@ -262,6 +293,26 @@ const modelTypeReadonlyReasonId = useId()
 const displayName = computed(
   () => pendingUpdates.value.name ?? getAssetDisplayName(asset)
 )
+const { colab, openModelSource } = useModelSourceDialog()
+const modelSourceTarget = computed(() => {
+  const directory = getPrimaryCategoryTag(asset, false)
+  return directory
+    ? {
+        directory,
+        name: asset.loader_path ?? getAssetFilename(asset),
+        existing: true
+      }
+    : undefined
+})
+const savedModelSource = computed(() => {
+  const target = modelSourceTarget.value
+  if (!target) return undefined
+  const key = modelSourceKey(target.directory, target.name)
+  return colab.sources.find(
+    (entry) => modelSourceKey(entry.directory, entry.name) === key
+  )
+})
+
 const sourceUrl = computed(() => getAssetSourceUrl(asset))
 const sourceName = computed(() =>
   sourceUrl.value ? getSourceName(sourceUrl.value) : ''

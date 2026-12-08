@@ -38,10 +38,12 @@
         @click="onAgentEntryClick"
       />
     </template>
+    <RemoteColabButton v-if="!isCloud" />
   </div>
-  <div v-else class="ml-auto flex h-full shrink-0 items-center">
+  <div v-else class="ml-auto flex h-full shrink-0 items-center gap-2 px-2">
     <TopbarBadges />
     <TopbarSubscribeButton />
+    <RemoteColabButton v-if="!isCloud" />
   </div>
 </template>
 
@@ -52,6 +54,7 @@ import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
 import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
 import LoginButton from '@/components/topbar/LoginButton.vue'
 import TopbarBadges from '@/components/topbar/TopbarBadges.vue'
+import RemoteColabButton from '@/platform/colab/RemoteColabButton.vue'
 import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribeButton.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'

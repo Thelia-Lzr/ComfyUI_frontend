@@ -44,6 +44,19 @@
         :options="queueModeMenuItems"
         @select.prevent
       />
+      <MenuItem
+        v-if="colab.status?.supported"
+        :disabled="colab.pending || colab.status.busy"
+        data-testid="queue-run-colab"
+        @select="runColab"
+      >
+        <span class="flex-1">{{ t('colab.run') }}</span>
+        <i
+          v-if="!colab.status.installed"
+          class="icon-[lucide--download]"
+          :aria-label="t('colab.install')"
+        />
+      </MenuItem>
     </Menu>
   </ButtonGroup>
 </template>
@@ -58,7 +71,9 @@ import TinyChevronIcon from '@comfyorg/design-system/icon/TinyChevronIcon'
 import Button from '@comfyorg/design-system/button/Button'
 import ButtonGroup from '@comfyorg/design-system/button-group/ButtonGroup'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import { useColabStore } from '@/platform/colab/colabStore'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -74,6 +89,7 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const workspaceStore = useWorkspaceStore()
+const colab = useColabStore()
 const { mode: queueMode, batchCount } = storeToRefs(useQueueSettingsStore())
 const { hasMissingError } = storeToRefs(useExecutionErrorStore())
 
@@ -256,6 +272,24 @@ const queueButtonTooltip = computed(() => {
   }
   return t('menu.runWorkflow')
 })
+
+async function runColab() {
+  colab.error = undefined
+  colab.open = true
+  if (!colab.status?.installed) {
+    await colab.operate('install')
+    return
+  }
+  try {
+    const { collectColabWorkflow } =
+      await import('@/platform/colab/colabWorkflow')
+    const job = await collectColabWorkflow()
+    queueMode.value = 'disabled'
+    await colab.operate('run', job)
+  } catch {
+    colab.error = t('colab.workflowError')
+  }
+}
 
 const commandStore = useCommandStore()
 const queuePrompt = async (e: Event) => {

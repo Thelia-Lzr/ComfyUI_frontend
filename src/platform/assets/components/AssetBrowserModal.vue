@@ -38,6 +38,20 @@
           class="max-w-lg flex-1"
         />
         <Button
+          v-if="
+            colab.status?.supported &&
+            props.assetType === 'models' &&
+            !props.nodeType
+          "
+          variant="secondary"
+          :size="breakpoints.md ? 'lg' : 'icon'"
+          :aria-label="t('colab.importSource')"
+          @click="openModelSource()"
+        >
+          <i class="icon-[lucide--link]" />
+          <span class="hidden md:inline">{{ t('colab.importSource') }}</span>
+        </Button>
+        <Button
           v-if="isUploadButtonEnabled"
           variant="primary"
           :size="breakpoints.md ? 'lg' : 'icon'"
@@ -131,6 +145,7 @@ import AssetGrid from '@/platform/assets/components/AssetGrid.vue'
 import ModelInfoPanel from '@/platform/assets/components/modelInfo/ModelInfoPanel.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import { useAssetBrowser } from '@/platform/assets/composables/useAssetBrowser'
+import { useModelSourceDialog } from '@/platform/colab/useModelSourceDialog'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
@@ -141,6 +156,7 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 
 const { t } = useI18n()
+const { colab, openModelSource } = useModelSourceDialog()
 const { flags } = useFeatureFlags()
 const assetStore = useAssetsStore()
 const modelToNodeStore = useModelToNodeStore()

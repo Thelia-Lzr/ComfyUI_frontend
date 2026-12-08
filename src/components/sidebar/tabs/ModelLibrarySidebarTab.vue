@@ -2,6 +2,17 @@
   <SidebarTabTemplate :title="$t('sideToolbar.modelLibrary')">
     <template #tool-buttons>
       <Button
+        v-if="colab.status?.supported"
+        :tooltip="t('colab.importSource')"
+        tooltip-side="bottom"
+        variant="muted-textonly"
+        size="icon"
+        :aria-label="t('colab.importSource')"
+        @click="openModelSource()"
+      >
+        <i class="icon-[lucide--link]" />
+      </Button>
+      <Button
         :tooltip="$t('g.refresh')"
         tooltip-side="bottom"
         variant="muted-textonly"
@@ -127,14 +138,16 @@ import Button from '@comfyorg/design-system/button/Button'
 import { startModelLoaderDrag } from '@/composables/node/startModelLoaderDrag'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
+import { modelSourceKey } from '@/platform/colab/colabStore'
+import { useModelSourceDialog } from '@/platform/colab/useModelSourceDialog'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import type { ComfyModelDef } from '@/stores/modelStore'
 import {
+  ComfyModelDef,
   ModelFolder,
   ResourceState,
   getModelPreviewUrl,
@@ -146,6 +159,28 @@ import { isDesktop } from '@/platform/distribution/types'
 import { buildTree } from '@/utils/treeUtil'
 
 const modelStore = useModelStore()
+const { colab, openModelSource } = useModelSourceDialog()
+const sourceEntries = computed(
+  () =>
+    new Map(
+      colab.sources.map((entry) => [
+        modelSourceKey(entry.directory, entry.name),
+        entry
+      ])
+    )
+)
+const localKeys = computed(
+  () => new Set(modelStore.models.map((model) => model.key))
+)
+const libraryModels = computed(() => [
+  ...modelStore.models,
+  ...colab.sources
+    .filter(
+      (entry) =>
+        !localKeys.value.has(modelSourceKey(entry.directory, entry.name))
+    )
+    .map((entry) => new ComfyModelDef(entry.name, entry.directory, -1))
+])
 const modelToNodeStore = useModelToNodeStore()
 const workspaceLibrary = useDeploymentLibraryModelsStore()
 const settingStore = useSettingStore()
@@ -177,7 +212,7 @@ const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
     const search = activeSearchQuery.value.toLocaleLowerCase()
     if (!search) return { models: [], capped: false }
     const matches: ComfyModelDef[] = []
-    for (const model of modelStore.models) {
+    for (const model of libraryModels.value) {
       if (!model.searchable.includes(search)) continue
       if (matches.length === SEARCH_RESULT_LIMIT) {
         return { models: matches, capped: true }
@@ -220,7 +255,7 @@ type ModelOrFolder = ComfyModelDef | ModelFolder
 const root = computed<TreeNode<ModelOrFolder>>(() => {
   const allNodes: ModelOrFolder[] = activeSearchQuery.value
     ? searchResults.value.models
-    : [...modelStore.visibleModelFolders, ...modelStore.models]
+    : [...modelStore.visibleModelFolders, ...libraryModels.value]
   return buildTree(allNodes, (modelOrFolder: ModelOrFolder) =>
     modelOrFolder.key.split('/')
   )
@@ -259,6 +294,8 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
     const children = node.children?.map(fillNodeInfo)
     const folder = node.data instanceof ModelFolder ? node.data : undefined
     const model = node.data instanceof ModelFolder ? undefined : node.data
+    const source = model && sourceEntries.value.get(model.key)
+    const remoteOnly = model?.path_index === -1
 
     return {
       key: node.key,
@@ -271,6 +308,8 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
       data: model,
       getIcon() {
         if (model) {
+          if (remoteOnly) return 'icon-[lucide--cloud]'
+          if (source?.verified) return 'icon-[lucide--shield-check]'
           return model.image ? 'icon-[lucide--image]' : 'icon-[lucide--file]'
         }
         if (folder) {
@@ -292,6 +331,21 @@ const renderedRoot = computed<TreeExplorerNode<ComfyModelDef>>(() => {
         return folder.state === ResourceState.Loaded ? undefined : ''
       },
       children,
+      contextMenuItems:
+        model && colab.status?.supported
+          ? [
+              {
+                label: t('colab.editSource'),
+                icon: 'icon-[lucide--link]',
+                command: () =>
+                  openModelSource({
+                    name: model.file_name,
+                    directory: model.directory,
+                    existing: !remoteOnly
+                  })
+              }
+            ]
+          : undefined,
       draggable: node.leaf,
       handleClick(e: MouseEvent) {
         if (this.leaf && model) {
@@ -341,7 +395,9 @@ const visibleModels = computed(() => {
 })
 
 watch(visibleModels, (models) => {
-  for (const model of models) void model.load()
+  for (const model of models) {
+    if (model.path_index !== -1) void model.load()
+  }
 })
 
 watch(
